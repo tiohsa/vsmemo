@@ -1,0 +1,9 @@
+# Require explicit human code-owner review for architecture guardrails,
+# agent rules, static analysis configs, and verification harnesses.
+
+/AGENTS.md @glorydays
+/agents/rules/ @glorydays
+/eslint.config.mjs @glorydays
+/verification/ @glorydays
+/.github/CODEOWNERS @glorydays
+/.github/workflows/ @glorydays

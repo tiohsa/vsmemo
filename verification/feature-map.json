@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "runtime": {
+    "startCommand": "pnpm run test",
+    "healthCheck": "node esbuild.js && pnpm run check-types",
+    "isolationMode": "ephemeral-process"
+  },
+  "defaultPerformanceBudget": {
+    "maxStartupMs": 5000,
+    "maxActionLatencyMs": 500,
+    "maxFrameRenderMs": 16
+  },
+  "features": [
+    {
+      "id": "create-date-note",
+      "summary": "Create date-stamped Markdown note using configured directory, filename format, and optional template",
+      "entryPoint": "command:vsmemo.createDateNote",
+      "selectors": {
+        "command": "vsmemo.createDateNote",
+        "viewTitle": "view == vsmemoSidebarView"
+      },
+      "flows": [
+        {
+          "name": "create-note-with-sanitized-title",
+          "steps": [
+            "Invoke vsmemo.createDateNote",
+            "Select template or blank note and provide note title",
+            "Verify note is created inside configured destination without path traversal"
+          ]
+        }
+      ],
+      "invariants": [
+        "Path traversal or unsafe filenames are rejected before writing",
+        "Existing template variables (${yyyy}, ${MM}, ${dd}, ${title}, ${ext}) remain compatible"
+      ],
+      "performanceBudget": {
+        "maxActionLatencyMs": 300
+      }
+    },
+    {
+      "id": "markdown-table-tools",
+      "summary": "Create, edit, and format Markdown tables at the active editor cursor",
+      "entryPoint": "command:vsmemo.formatTableAtCursor",
+      "selectors": {
+        "command": "vsmemo.formatTableAtCursor"
+      },
+      "flows": [
+        {
+          "name": "format-table-at-cursor",
+          "steps": [
+            "Place cursor inside a Markdown table",
+            "Invoke vsmemo.formatTableAtCursor",
+            "Verify aligned Markdown table output without altering surrounding text"
+          ]
+        }
+      ],
+      "invariants": [
+        "Unrelated text outside the target table is never modified",
+        "Pure table parsing/formatting remains free of vscode runtime imports"
+      ],
+      "performanceBudget": {
+        "maxActionLatencyMs": 150
+      }
+    },
+    {
+      "id": "move-files-to-preset-folder",
+      "summary": "Move active or selected files to a configured preset destination folder",
+      "entryPoint": "command:vsmemo.moveFilesToPresetFolder",
+      "selectors": {
+        "command": "vsmemo.moveFilesToPresetFolder",
+        "destinationViewAction": "view == vsmemoDestinationView && viewItem == vsmemoDestination"
+      },
+      "flows": [
+        {
+          "name": "move-to-preset-destination",
+          "steps": [
+            "Invoke vsmemo.moveFilesToPresetFolder with target file",
+            "Choose configured destination and confirm",
+            "Verify file moves cleanly and optional index/history updates stay consistent"
+          ]
+        }
+      ],
+      "invariants": [
+        "Destination paths resolve relative to active workspace or absolute path",
+        "Failed moves emit failure event and preserve source file"
+      ],
+      "performanceBudget": {
+        "maxActionLatencyMs": 500
+      }
+    },
+    {
+      "id": "sidebar-memo-navigation",
+      "summary": "Browse, pin, and quick-search memos in the VSMemo sidebar",
+      "entryPoint": "view:vsmemoSidebarView",
+      "selectors": {
+        "sidebarView": "vsmemoSidebarView",
+        "destinationView": "vsmemoDestinationView",
+        "findNoteCommand": "vsmemo.findNote"
+      },
+      "flows": [
+        {
+          "name": "find-and-open-note",
+          "steps": [
+            "Invoke vsmemo.findNote",
+            "Filter candidates incrementally without truncating results",
+            "Verify active item selection opens target document"
+          ]
+        }
+      ],
+      "invariants": [
+        "Zero unhandled console or extension host errors",
+        "Pinned and recent history stay synchronized after file moves"
+      ],
+      "performanceBudget": {
+        "maxActionLatencyMs": 300
+      }
+    },
+    {
+      "id": "reference-example",
+      "summary": "Golden reference colocated feature verifying public contract and boundary rules",
+      "entryPoint": "module:src/features/_reference-example/index.ts",
+      "selectors": {
+        "module": "src/features/_reference-example/index.ts",
+        "test": "src/features/_reference-example/referenceExample.test.ts"
+      },
+      "flows": [
+        {
+          "name": "normalize-valid-and-boundary-tags",
+          "steps": [
+            "Call createNormalizedTag with valid ASCII and Unicode labels",
+            "Call createNormalizedTag with blank and >64 char inputs",
+            "Verify ReferenceTagValidationError is thrown on invalid boundaries"
+          ]
+        }
+      ],
+      "invariants": [
+        "Zero imports from vscode inside internal/",
+        "Tests import only ./index and follow <=5 assertions / <=40 lines per test"
+      ],
+      "performanceBudget": {
+        "maxActionLatencyMs": 50
+      }
+    }
+  ]
+}
