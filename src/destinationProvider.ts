@@ -5,13 +5,13 @@ import { loadMoveDestinations } from './moveDestinations';
 import { getWorkspacePath } from './pathUtils';
 
 export class DestinationItem extends vscode.TreeItem {
-	constructor(readonly destinationKey: string, rawPath: string, status: string, targetName?: string) {
+	constructor(readonly destinationKey: string, rawPath: string, status: string) {
 		super(destinationKey, vscode.TreeItemCollapsibleState.None);
 		this.id = `vsmemo.destination.${destinationKey}`;
 		this.description = status;
-		this.tooltip = `${destinationKey}: ${rawPath} (${status})${targetName ? `\n移動対象: ${targetName}` : ''}`;
+		this.tooltip = `${destinationKey}: ${rawPath} (${status})`;
 		this.iconPath = new vscode.ThemeIcon('folder');
-		this.contextValue = targetName ? 'vsmemoDestination' : 'vsmemoDestinationUnavailable';
+		this.contextValue = 'vsmemoDestination';
 	}
 }
 
@@ -19,11 +19,9 @@ export class DestinationProvider implements vscode.TreeDataProvider<vscode.TreeI
 	private readonly changed = new vscode.EventEmitter<vscode.TreeItem | undefined>();
 	readonly onDidChangeTreeData = this.changed.event;
 	private resource: vscode.Uri | undefined;
-	message = '移動対象: なし';
 
 	setTarget(resource: vscode.Uri | undefined): void {
 		this.resource = resource?.scheme === 'file' ? resource : undefined;
-		this.message = this.resource ? `移動対象: ${path.basename(this.resource.fsPath)}` : '移動対象: なし';
 		this.changed.fire(undefined);
 	}
 
@@ -41,7 +39,7 @@ export class DestinationProvider implements vscode.TreeDataProvider<vscode.TreeI
 				const rule = pattern ? excluded[pattern] : undefined;
 				let status = workspacePath ? '対象外' : '要確認';
 				if (pattern) { status = rule === true || (rule !== null && typeof rule === 'object') ? '除外設定あり' : '未設定'; }
-				return new DestinationItem(destination.name, destination.rawPath, status, resource && path.basename(resource.fsPath));
+				return new DestinationItem(destination.name, destination.rawPath, status);
 			});
 		} catch (error) {
 			const item = new vscode.TreeItem('移動先を確認してください');

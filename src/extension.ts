@@ -14,6 +14,7 @@ import { findNote, isMemoUri, showMemoActions } from './noteUi';
 import { DateNoteTemplateError, renderDateNoteTemplate, selectDateNoteTemplate } from './dateNoteTemplate';
 import { moveFilesToPresetFolder } from './moveFilesToPresetFolder';
 import { moveCore, onDidFailMoveFile, onDidMoveFile, onWillMoveFile } from './moveCore';
+import { createDestinationDropController, createSidebarNoteDragController } from './features/sidebar-note-move/index';
 import { configureMoveDestinationAutoRevealExclude } from './autoRevealExclude';
 import { getWorkspacePath, resolveWorkspacePath } from './pathUtils';
 import { resolveNoteFilePath, sanitizeNoteTitle } from './dateNoteFile';
@@ -85,8 +86,18 @@ export function activate(context: vscode.ExtensionContext) {
 	const history = new NoteHistory(context.workspaceState);
 	const sidebarProvider = new SidebarProvider(history);
 	const destinationProvider = new DestinationProvider();
-	const noteView = vscode.window.createTreeView('vsmemoSidebarView', { treeDataProvider: sidebarProvider });
-	const destinationView = vscode.window.createTreeView('vsmemoDestinationView', { treeDataProvider: destinationProvider });
+	const noteView = vscode.window.createTreeView('vsmemoSidebarView', {
+		treeDataProvider: sidebarProvider,
+		canSelectMany: true,
+		dragAndDropController: createSidebarNoteDragController()
+	});
+	const destinationView = vscode.window.createTreeView('vsmemoDestinationView', {
+		treeDataProvider: destinationProvider,
+		dragAndDropController: createDestinationDropController({
+			context,
+			getDestinationKey: target => target instanceof DestinationItem && target.destinationKey ? target.destinationKey : undefined
+		})
+	});
 	const updateEmptyMessage = () => {
 		noteView.message = history.recentUris.length === 0 && history.pinnedUris.length === 0
 			? '最近のメモはまだありません。見出しから作成または検索できます。'
@@ -106,7 +117,6 @@ export function activate(context: vscode.ExtensionContext) {
 	const updateTarget = (uri?: vscode.Uri) => {
 		moveTarget = uri;
 		destinationProvider.setTarget(uri);
-		destinationView.message = destinationProvider.message;
 	};
 	updateTarget(moveTarget);
 	context.subscriptions.push(history, sidebarProvider, destinationProvider, noteView, destinationView);
@@ -161,15 +171,6 @@ export function activate(context: vscode.ExtensionContext) {
 		vscode.commands.registerCommand('vsmemo.findNote', async () => { await findNote(history); }),
 		vscode.commands.registerCommand('vsmemo.showActions', async () => {
 			await showMemoActions(history, editor => !!getTableAtCursor(editor));
-		}),
-		vscode.commands.registerCommand('vsmemo.moveToDestination', async (item?: DestinationItem) => {
-			if (!(item instanceof DestinationItem) || !item.destinationKey) {
-				void vscode.window.showWarningMessage('移動先を選択してください。');
-				return;
-			}
-			const target = moveTarget;
-			if (!target) { void vscode.window.showWarningMessage('移動対象のファイルを開いてください。'); return; }
-			await moveCore({ context, selectedUri: target, fixedDestinationKey: item.destinationKey });
 		}),
 		vscode.commands.registerCommand('vsmemo.showMemoMore', async () => {
 			const choice = await vscode.window.showQuickPick([

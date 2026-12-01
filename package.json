@@ -109,11 +109,6 @@
         "icon": "$(tools)"
       },
       {
-        "command": "vsmemo.moveToDestination",
-        "title": "表示中のファイルをこの移動先へ移動",
-        "icon": "$(arrow-right)"
-      },
-      {
         "command": "vsmemo.showMemoMore",
         "title": "メモのその他の操作",
         "icon": "$(ellipsis)"
@@ -188,10 +183,6 @@
         {
           "command": "vsmemo.openNote",
           "when": "false"
-        },
-        {
-          "command": "vsmemo.moveToDestination",
-          "when": "false"
         }
       ],
       "explorer/context": [
@@ -237,11 +228,6 @@
         {
           "command": "vsmemo.togglePinNote",
           "when": "view == vsmemoSidebarView && viewItem == vsmemoPinnedNote",
-          "group": "inline"
-        },
-        {
-          "command": "vsmemo.moveToDestination",
-          "when": "view == vsmemoDestinationView && viewItem == vsmemoDestination",
           "group": "inline"
         }
       ],

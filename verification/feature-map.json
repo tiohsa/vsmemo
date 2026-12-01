@@ -68,7 +68,9 @@
       "entryPoint": "command:vsmemo.moveFilesToPresetFolder",
       "selectors": {
         "command": "vsmemo.moveFilesToPresetFolder",
-        "destinationViewAction": "view == vsmemoDestinationView && viewItem == vsmemoDestination"
+        "sidebarView": "vsmemoSidebarView",
+        "destinationView": "vsmemoDestinationView",
+        "dragAndDropMime": "application/vnd.code.tree.vsmemosidebarview"
       },
       "flows": [
         {
@@ -78,11 +80,20 @@
             "Choose configured destination and confirm",
             "Verify file moves cleanly and optional index/history updates stay consistent"
           ]
+        },
+        {
+          "name": "drag-and-drop-sidebar-notes",
+          "steps": [
+            "Select one or more notes in vsmemoSidebarView and drag them onto a DestinationItem in vsmemoDestinationView",
+            "Verify non-note items are excluded, URIs are deduplicated, and moveCore runs with fixedDestinationKey",
+            "Verify invalid drop targets or empty payloads do not trigger moveCore and sidebar history stays consistent"
+          ]
         }
       ],
       "invariants": [
         "Destination paths resolve relative to active workspace or absolute path",
-        "Failed moves emit failure event and preserve source file"
+        "Failed moves emit failure event and preserve source file",
+        "Invalid drop targets or non-file payloads never trigger moveCore or active editor fallback"
       ],
       "performanceBudget": {
         "maxActionLatencyMs": 500
