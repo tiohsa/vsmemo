@@ -2,7 +2,7 @@
   "name": "vsmemo",
   "displayName": "VSMemo",
   "description": "A VSCode extension that automatically generates date-stamped notes in your workspace.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "YourPublisherName",
   "icon": "images/icon.png",
   "repository": {
@@ -88,30 +88,6 @@
       {
         "command": "vsmemo.configureMoveDestinationAutoRevealExclude",
         "title": "VSMemo: Prevent Explorer Reveal for Move Destinations"
-      },
-      {
-        "command": "vsmemo.openNote",
-        "title": "メモを開く"
-      },
-      {
-        "command": "vsmemo.togglePinNote",
-        "title": "メモの固定を切り替え",
-        "icon": "$(pin)"
-      },
-      {
-        "command": "vsmemo.findNote",
-        "title": "メモを探す",
-        "icon": "$(search)"
-      },
-      {
-        "command": "vsmemo.showActions",
-        "title": "VSMemoの操作",
-        "icon": "$(tools)"
-      },
-      {
-        "command": "vsmemo.showMemoMore",
-        "title": "メモのその他の操作",
-        "icon": "$(ellipsis)"
       }
     ],
     "menus": {
@@ -179,10 +155,6 @@
         {
           "command": "vsmemo.configureMoveDestinationAutoRevealExclude",
           "title": "VSMemo: Prevent Explorer Reveal for Move Destinations"
-        },
-        {
-          "command": "vsmemo.openNote",
-          "when": "false"
         }
       ],
       "explorer/context": [
@@ -195,67 +167,6 @@
           "command": "vsmemo.moveFilesToPresetFolder",
           "when": "explorerResourceIsFolder == false",
           "group": "navigation"
-        }
-      ],
-      "view/title": [
-        {
-          "command": "vsmemo.createDateNote",
-          "when": "view == vsmemoSidebarView",
-          "group": "navigation@1"
-        },
-        {
-          "command": "vsmemo.findNote",
-          "when": "view == vsmemoSidebarView",
-          "group": "navigation@2"
-        },
-        {
-          "command": "vsmemo.showMemoMore",
-          "when": "view == vsmemoSidebarView",
-          "group": "navigation@3"
-        },
-        {
-          "command": "vsmemo.configureMoveDestinationAutoRevealExclude",
-          "when": "view == vsmemoDestinationView",
-          "group": "navigation@1"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "vsmemo.togglePinNote",
-          "when": "view == vsmemoSidebarView && viewItem == vsmemoNote",
-          "group": "inline"
-        },
-        {
-          "command": "vsmemo.togglePinNote",
-          "when": "view == vsmemoSidebarView && viewItem == vsmemoPinnedNote",
-          "group": "inline"
-        }
-      ],
-      "editor/title": [
-        {
-          "command": "vsmemo.showActions",
-          "group": "navigation"
-        }
-      ]
-    },
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "vsmemoSidebar",
-          "title": "VSMemo",
-          "icon": "images/icon.svg"
-        }
-      ]
-    },
-    "views": {
-      "vsmemoSidebar": [
-        {
-          "id": "vsmemoSidebarView",
-          "name": "メモ"
-        },
-        {
-          "id": "vsmemoDestinationView",
-          "name": "移動先"
         }
       ]
     },

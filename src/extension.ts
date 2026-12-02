@@ -6,15 +6,9 @@ import * as path from 'path';
 import { format as formatDate } from 'date-fns';
 import { generateEmptyTable, isMarkdownTableSeparator, parseMarkdownTable, stringifyMarkdownTable } from './markdownTableUtils';
 import { wrapCodeBlock, insertTodayDate } from './markdownEditUtils';
-import { NoteItem, SidebarProvider } from './sidebarProvider';
-import { DestinationItem, DestinationProvider } from './destinationProvider';
-import { NoteHistory } from './noteHistory';
-import { MoveHistoryTracker } from './moveHistoryTracker';
-import { findNote, isMemoUri, showMemoActions } from './noteUi';
 import { DateNoteTemplateError, renderDateNoteTemplate, selectDateNoteTemplate } from './dateNoteTemplate';
 import { moveFilesToPresetFolder } from './moveFilesToPresetFolder';
-import { moveCore, onDidFailMoveFile, onDidMoveFile, onWillMoveFile } from './moveCore';
-import { createDestinationDropController, createSidebarNoteDragController } from './features/sidebar-note-move/index';
+import { moveCore } from './moveCore';
 import { configureMoveDestinationAutoRevealExclude } from './autoRevealExclude';
 import { getWorkspacePath, resolveWorkspacePath } from './pathUtils';
 import { resolveNoteFilePath, sanitizeNoteTitle } from './dateNoteFile';
@@ -80,108 +74,8 @@ async function replaceTable(
 	return applied;
 }
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
-	const history = new NoteHistory(context.workspaceState);
-	const sidebarProvider = new SidebarProvider(history);
-	const destinationProvider = new DestinationProvider();
-	const noteView = vscode.window.createTreeView('vsmemoSidebarView', {
-		treeDataProvider: sidebarProvider,
-		canSelectMany: true,
-		dragAndDropController: createSidebarNoteDragController()
-	});
-	const destinationView = vscode.window.createTreeView('vsmemoDestinationView', {
-		treeDataProvider: destinationProvider,
-		dragAndDropController: createDestinationDropController({
-			context,
-			getDestinationKey: target => target instanceof DestinationItem && target.destinationKey ? target.destinationKey : undefined
-		})
-	});
-	const updateEmptyMessage = () => {
-		noteView.message = history.recentUris.length === 0 && history.pinnedUris.length === 0
-			? '最近のメモはまだありません。見出しから作成または検索できます。'
-			: undefined;
-	};
-	updateEmptyMessage();
-	context.subscriptions.push(history.onDidChange(updateEmptyMessage));
-	const revealNote = async (uri: vscode.Uri) => {
-		if (!noteView.visible) { return; }
-		const item = sidebarProvider.itemFor(uri);
-		if (item) {
-			try { await noteView.reveal(item, { select: true, focus: false, expand: false }); }
-			catch { /* The view may not be visible while the editor changes. */ }
-		}
-	};
-	let moveTarget = vscode.window.activeTextEditor?.document.uri;
-	const updateTarget = (uri?: vscode.Uri) => {
-		moveTarget = uri;
-		destinationProvider.setTarget(uri);
-	};
-	updateTarget(moveTarget);
-	context.subscriptions.push(history, sidebarProvider, destinationProvider, noteView, destinationView);
-	context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(editor => {
-		updateTarget(editor?.document.uri);
-		if (editor && isMemoUri(editor.document.uri)) {
-			void history.visit(editor.document.uri).then(() => revealNote(editor.document.uri));
-		}
-	}));
-	if (vscode.window.activeTextEditor && isMemoUri(vscode.window.activeTextEditor.document.uri)) {
-		const uri = vscode.window.activeTextEditor.document.uri;
-		void history.visit(uri).then(() => revealNote(uri));
-	}
-	const moveHistory = new MoveHistoryTracker(history, async uri => {
-		try { await vscode.workspace.fs.stat(uri); return true; }
-		catch (error) { return !(error instanceof vscode.FileSystemError && error.code === 'FileNotFound'); }
-	});
-	context.subscriptions.push(onWillMoveFile(source => { moveHistory.begin(source); }));
-	context.subscriptions.push(onDidMoveFile(({ source, target }) => {
-		void moveHistory.complete(source, target);
-		if (moveTarget?.toString() === source.toString()) { updateTarget(target); }
-	}));
-	context.subscriptions.push(onDidFailMoveFile(source => { void moveHistory.fail(source); }));
-	context.subscriptions.push(vscode.workspace.onDidRenameFiles(event => {
-		for (const file of event.files) { void history.move(file.oldUri, file.newUri); }
-	}));
-	const watcher = vscode.workspace.createFileSystemWatcher('**/*.md');
-	context.subscriptions.push(watcher, watcher.onDidDelete(uri => { void moveHistory.deleted(uri); }));
-	context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-		if (event.affectsConfiguration('vsmemo.moveDestinations') || event.affectsConfiguration('explorer.autoRevealExclude')) {
-			destinationProvider.refresh();
-		}
-	}));
 	context.subscriptions.push(
-		vscode.commands.registerCommand('vsmemo.openNote', async (uri: vscode.Uri) => {
-			try {
-				await vscode.workspace.fs.stat(uri);
-				await vscode.window.showTextDocument(uri);
-			} catch (error) {
-				if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') {
-					await history.remove(uri);
-					void vscode.window.showWarningMessage(`メモが見つかりません: ${path.basename(uri.fsPath)}`);
-				} else {
-					void vscode.window.showErrorMessage(`メモを開けません: ${error instanceof Error ? error.message : String(error)}`);
-				}
-			}
-		}),
-		vscode.commands.registerCommand('vsmemo.togglePinNote', async (item?: NoteItem) => {
-			const uri = item?.uri ?? moveTarget;
-			if (uri && isMemoUri(uri)) { await history.togglePin(uri); }
-		}),
-		vscode.commands.registerCommand('vsmemo.findNote', async () => { await findNote(history); }),
-		vscode.commands.registerCommand('vsmemo.showActions', async () => {
-			await showMemoActions(history, editor => !!getTableAtCursor(editor));
-		}),
-		vscode.commands.registerCommand('vsmemo.showMemoMore', async () => {
-			const choice = await vscode.window.showQuickPick([
-				{ label: 'VSMemoの操作', command: 'vsmemo.showActions' },
-				{ label: '現在のメモを固定・解除', command: 'vsmemo.togglePinNote' },
-				{ label: 'Markdownファイル一覧を作成', command: 'vsmemo.listMarkdownFilesInDir' },
-				{ label: '移動先の自動Reveal除外設定', command: 'vsmemo.configureMoveDestinationAutoRevealExclude' },
-				{ label: '移動先の履歴を消去', command: 'vsmemo.clearRecentDestinations' }
-			], { placeHolder: 'メモのその他の操作' });
-			if (choice) { await vscode.commands.executeCommand(choice.command); }
-		}),
 		vscode.commands.registerCommand('vsmemo.createDateNote', async (resource?: vscode.Uri) => {
 			try {
 				const contextResource = resource ?? vscode.window.activeTextEditor?.document.uri;

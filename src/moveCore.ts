@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { loadMoveDestinations, MoveDestination } from './moveDestinations';
-import { getWorkspacePath } from './pathUtils';
+import { buildRenamedFilename, getWorkspacePath, isFileInDirectory } from './pathUtils';
 
 export interface MoveOptions {
 	context: vscode.ExtensionContext;
@@ -9,6 +9,111 @@ export interface MoveOptions {
 	allSelectedUris?: vscode.Uri[];
 	fixedDestinationKey?: string;
 	archive?: boolean;
+	autoSaveDirty?: boolean;
+	conflictResolution?: 'cancel' | 'prompt';
+	sameFolderBehavior?: 'error' | 'info';
+	followEditorTab?: boolean;
+	currentDestinationKey?: string;
+}
+
+interface PlannedMove {
+	source: vscode.Uri;
+	target: vscode.Uri;
+	filename: string;
+	overwrite: boolean;
+	isConflict: boolean;
+}
+
+interface OpenTabSnapshot {
+	activeUri?: string;
+	tabsByUri: Map<string, vscode.Tab[]>;
+}
+
+function captureOpenTabs(): OpenTabSnapshot {
+	const tabsByUri = new Map<string, vscode.Tab[]>();
+	const activeUri = vscode.window.activeTextEditor?.document.uri.toString();
+	const groups = vscode.window.tabGroups?.all ?? [];
+	for (const group of groups) {
+		for (const tab of group.tabs) {
+			const input = tab.input as { uri?: vscode.Uri } | undefined;
+			const uriKey = input?.uri?.toString();
+			if (!uriKey) {
+				continue;
+			}
+			const list = tabsByUri.get(uriKey) ?? [];
+			list.push(tab);
+			tabsByUri.set(uriKey, list);
+		}
+	}
+	return { activeUri, tabsByUri };
+}
+
+async function followMovedEditorTabs(
+	movedPairs: readonly { source: vscode.Uri; target: vscode.Uri }[],
+	snapshot: OpenTabSnapshot
+): Promise<void> {
+	const toFocus: vscode.Uri[] = [];
+	for (const pair of movedPairs) {
+		const sourceKey = pair.source.toString();
+		const oldTabs = snapshot.tabsByUri.get(sourceKey) ?? [];
+		const wasActive = snapshot.activeUri === sourceKey;
+		if (oldTabs.length === 0 && !wasActive) {
+			continue;
+		}
+		if (wasActive) {
+			toFocus.push(pair.target);
+		} else {
+			try {
+				await vscode.window.showTextDocument(pair.target, { preview: false, preserveFocus: true });
+			} catch { /* Best-effort tab follow */ }
+		}
+		for (const tab of oldTabs) {
+			try {
+				await vscode.window.tabGroups?.close(tab);
+			} catch { /* Ignore tab close failure */ }
+		}
+	}
+	for (const target of toFocus) {
+		try {
+			await vscode.window.showTextDocument(target, { preview: false });
+		} catch { /* Best-effort tab focus */ }
+	}
+}
+
+async function resolveMoveConflicts(moves: PlannedMove[], destFolderUri: vscode.Uri): Promise<boolean> {
+	const existingNames = new Set<string>();
+	try {
+		const entries = await vscode.workspace.fs.readDirectory(destFolderUri);
+		for (const [name] of entries) {
+			existingNames.add(name);
+		}
+	} catch {
+		// Directory read may fail in mocks or if newly checked; conflict names are added below.
+	}
+	for (const move of moves) {
+		if (!move.isConflict) {
+			continue;
+		}
+		existingNames.add(move.filename);
+		const choice = await vscode.window.showWarningMessage(
+			`移動先に同名ファイルが存在します: ${move.filename}`,
+			'上書きする',
+			'リネームして移動',
+			'キャンセル'
+		);
+		if (choice === '上書きする') {
+			move.overwrite = true;
+		} else if (choice === 'リネームして移動') {
+			const renamed = buildRenamedFilename(move.filename, existingNames);
+			existingNames.add(renamed);
+			move.filename = renamed;
+			move.target = vscode.Uri.joinPath(destFolderUri, renamed);
+			move.overwrite = false;
+		} else {
+			return false;
+		}
+	}
+	return true;
 }
 
 const movedFiles = new vscode.EventEmitter<{ source: vscode.Uri; target: vscode.Uri }>();
@@ -22,7 +127,18 @@ export const onDidFailMoveFile = failedMoves.event;
  * Common move workflow (Move Core)
  */
 export async function moveCore(options: MoveOptions): Promise<void> {
-	const { context, selectedUri, allSelectedUris, fixedDestinationKey, archive = false } = options;
+	const {
+		context,
+		selectedUri,
+		allSelectedUris,
+		fixedDestinationKey,
+		archive = false,
+		autoSaveDirty = false,
+		conflictResolution = 'cancel',
+		sameFolderBehavior = 'error',
+		followEditorTab = false,
+		currentDestinationKey
+	} = options;
 
 	// Resolve targets
 	let uris: vscode.Uri[] = [];
@@ -64,20 +180,28 @@ export async function moveCore(options: MoveOptions): Promise<void> {
 				vscode.window.showErrorMessage('Move cancelled. Untitled files cannot be moved.');
 				return;
 			}
-			const action = await vscode.window.showWarningMessage(
-				`File has unsaved changes: ${path.basename(uri.fsPath)}. Save before moving?`,
-				'Save',
-				'Cancel'
-			);
-			if (action === 'Save') {
+			if (autoSaveDirty) {
 				const saved = await doc.save();
 				if (!saved) {
 					vscode.window.showErrorMessage(`Failed to save file: ${path.basename(uri.fsPath)}`);
 					return;
 				}
 			} else {
-				// Cancelled
-				return;
+				const action = await vscode.window.showWarningMessage(
+					`File has unsaved changes: ${path.basename(uri.fsPath)}. Save before moving?`,
+					'Save',
+					'Cancel'
+				);
+				if (action === 'Save') {
+					const saved = await doc.save();
+					if (!saved) {
+						vscode.window.showErrorMessage(`Failed to save file: ${path.basename(uri.fsPath)}`);
+						return;
+					}
+				} else {
+					// Cancelled
+					return;
+				}
 			}
 		}
 	}
@@ -138,10 +262,14 @@ export async function moveCore(options: MoveOptions): Promise<void> {
 
 		const items: vscode.QuickPickItem[] = orderedDestinations.map(d => {
 			const isRecent = validRecentKeys.includes(d.name);
+			const isCurrent = currentDestinationKey === d.name || isFileInDirectory(uris[0].fsPath, d.resolvedPath);
+			const badges: string[] = [];
+			if (isCurrent) { badges.push('現在地'); }
+			if (isRecent) { badges.push('$(history) Recently used'); }
 			return {
 				label: d.name,
 				description: d.rawPath,
-				detail: isRecent ? '$(history) Recently used' : undefined
+				detail: badges.length > 0 ? badges.join('  ') : undefined
 			};
 		});
 
@@ -171,7 +299,7 @@ export async function moveCore(options: MoveOptions): Promise<void> {
 	}
 
 	// Analyze conflict and same path checks (PC-08, PC-09, PC-10)
-	const moves: { source: vscode.Uri; target: vscode.Uri; filename: string }[] = [];
+	const moves: PlannedMove[] = [];
 	const conflicts: string[] = [];
 	const samePaths: string[] = [];
 
@@ -185,33 +313,46 @@ export async function moveCore(options: MoveOptions): Promise<void> {
 			continue;
 		}
 
-		// PC-08, PC-10: No destination file conflicts exist (do not overwrite)
+		// PC-08, PC-10: Check destination file conflicts
+		let isConflict = false;
 		try {
 			await vscode.workspace.fs.stat(targetUri);
 			conflicts.push(filename);
+			isConflict = true;
 		} catch {
 			// File does not exist, no conflict
 		}
 
-		moves.push({ source: uri, target: targetUri, filename });
+		moves.push({ source: uri, target: targetUri, filename, overwrite: false, isConflict });
 	}
 
 	if (samePaths.length > 0) {
-		vscode.window.showErrorMessage('Move cancelled. Source and destination are the same.');
+		if (sameFolderBehavior === 'info') {
+			vscode.window.setStatusBarMessage(`VSMemo: 既に ${selectedDest.name} にあります。`, 5000);
+		} else {
+			vscode.window.showErrorMessage('Move cancelled. Source and destination are the same.');
+		}
 		return;
 	}
 
 	if (conflicts.length > 0) {
-		let message = '';
-		if (conflicts.length <= 3) {
-			message = `Move cancelled. Destination already contains: ${conflicts.join(', ')}`;
+		if (conflictResolution === 'prompt') {
+			const resolved = await resolveMoveConflicts(moves, destFolderUri);
+			if (!resolved) {
+				return;
+			}
 		} else {
-			const displayed = conflicts.slice(0, 3).join(', ');
-			const remaining = conflicts.length - 3;
-			message = `Move cancelled. Destination already contains: ${displayed} and ${remaining} more file(s)`;
+			let message = '';
+			if (conflicts.length <= 3) {
+				message = `Move cancelled. Destination already contains: ${conflicts.join(', ')}`;
+			} else {
+				const displayed = conflicts.slice(0, 3).join(', ');
+				const remaining = conflicts.length - 3;
+				message = `Move cancelled. Destination already contains: ${displayed} and ${remaining} more file(s)`;
+			}
+			vscode.window.showErrorMessage(message);
+			return;
 		}
-		vscode.window.showErrorMessage(message);
-		return;
 	}
 
 	// Move Confirmation Summary (MCS-01 to MCS-08)
@@ -248,21 +389,26 @@ export async function moveCore(options: MoveOptions): Promise<void> {
 	}
 
 	// Execute file moves sequentially
+	const openTabSnapshot = followEditorTab ? captureOpenTabs() : undefined;
 	let successCount = 0;
 	let failCount = 0;
-	const successfullyMovedFiles: vscode.Uri[] = [];
+	const movedPairs: { source: vscode.Uri; target: vscode.Uri }[] = [];
 
 	for (const move of moves) {
 		movingFiles.fire(move.source);
 		try {
-			await vscode.workspace.fs.rename(move.source, move.target, { overwrite: false });
+			await vscode.workspace.fs.rename(move.source, move.target, { overwrite: move.overwrite });
 			movedFiles.fire({ source: move.source, target: move.target });
 			successCount++;
-			successfullyMovedFiles.push(move.target);
+			movedPairs.push({ source: move.source, target: move.target });
 		} catch {
 			failedMoves.fire(move.source);
 			failCount++;
 		}
+	}
+
+	if (openTabSnapshot && movedPairs.length > 0) {
+		await followMovedEditorTabs(movedPairs, openTabSnapshot);
 	}
 
 	// Update Recent Destinations (RD-01 to RD-05)

@@ -8,8 +8,7 @@ import { loadMoveDestinations } from '../moveDestinations';
 import { getWorkspacePath, resolveWorkspacePath } from '../pathUtils';
 import { format as formatDate } from 'date-fns';
 import { activate } from '../extension';
-import { findNote, showMemoActions } from '../noteUi';
-import { NoteHistory } from '../noteHistory';
+import { moveCore } from '../moveCore';
 import { formatMarkdownTable, parseMarkdownTable, stringifyMarkdownTable } from '../markdownTableUtils';
 
 // --- Global Indirection Wrappers ---
@@ -2235,108 +2234,188 @@ suite('Extension Test Suite - File Organization Suite (High-Priority)', () => {
 	});
 });
 
-suite('Memo search', () => {
-	test('shows filenames immediately and adds the heading as a searchable label', async () => {
+suite('moveCore UX options', () => {
+
+	test('moveCore UX options handle same-folder status notice and dirty auto-save without prompt', async () => {
 		const sandbox = sinon.createSandbox();
-		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vsmemo-search-'));
-		const notes = path.join(directory, 'notes');
-		fs.mkdirSync(notes);
-		const uri = vscode.Uri.file(path.join(notes, '2026-09-23_001.md'));
-		fs.writeFileSync(uri.fsPath, '# 在庫不整合の調査手順\n');
-		const history = new NoteHistory(sharedWorkspaceState as vscode.Memento);
-		let hide: (() => void) | undefined;
-		let shown = false;
-		let currentItems: { label: string; detail?: string }[] = [];
-		const snapshots: string[][] = [];
-		let headingLoaded: () => void = () => {};
-		const headingReady = new Promise<void>(resolve => { headingLoaded = resolve; });
-		const picker = {
-			placeholder: '', matchOnDescription: false, matchOnDetail: false, busy: false,
-			activeItems: [],
-			selectedItems: [],
-			get items() { return currentItems; },
-			set items(value: { label: string; detail?: string }[]) {
-				currentItems = value;
-				snapshots.push(value.map(item => item.label));
-				if (value[0]?.label === '在庫不整合の調査手順') { headingLoaded(); }
-			},
-			onDidAccept: () => ({ dispose: () => {} }),
-			onDidHide: (listener: () => void) => { hide = listener; return { dispose: () => {} }; },
-			show: () => { shown = true; },
-			dispose: () => {}
-		};
+		const mockWorkspaceFolder = { uri: vscode.Uri.file('/mock/workspace'), name: 'mock-workspace', index: 0 };
+		const inboxNote = vscode.Uri.file('/mock/workspace/notes/inbox/note.md');
+		const saveStub = sandbox.stub().resolves(true);
+		const renameStub = sandbox.stub().resolves(undefined);
+		const warningStub = sandbox.stub().resolves(undefined);
+		const statusStub = sandbox.stub(vscode.window, 'setStatusBarMessage').returns({ dispose: () => {} });
 		try {
-			currentWorkspaceFoldersStub = () => [{ uri: vscode.Uri.file(directory), name: 'search', index: 0 }];
+			currentWorkspaceFoldersStub = () => [mockWorkspaceFolder];
+			currentShowWarningMessageSpy = warningStub;
+			currentTextDocumentsStub = () => [{ uri: inboxNote, isDirty: true, isUntitled: false, save: saveStub }];
 			currentGetConfigurationStub = () => ({
-				get: (key: string) => key === 'createDirectory' ? '${workspaceFolder}/notes' : undefined
+				get: (key: string, defaultValue?: unknown) => key === 'moveDestinations'
+					? { Inbox: '${workspaceFolder}/notes/inbox', Archive: '${workspaceFolder}/notes/archive' }
+					: defaultValue
 			});
-			sandbox.stub(vscode.window, 'createQuickPick').returns(picker as never);
-			sandbox.stub(vscode.workspace, 'findFiles').callsFake(async () => {
-				assert(shown);
-				return [uri];
+			fsStatMap = new Map([[inboxNote.fsPath.replace(/\\/g, '/'), { type: vscode.FileType.File }]]);
+			fsRenameStub = renameStub;
+
+			await moveCore({
+				context: sharedMockContext,
+				selectedUri: inboxNote,
+				fixedDestinationKey: 'Inbox',
+				autoSaveDirty: true,
+				sameFolderBehavior: 'info'
 			});
-			const search = findNote(history);
-			await Promise.race([
-				headingReady,
-				new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Heading was not loaded: ${JSON.stringify({ shown, snapshots, placeholder: picker.placeholder })}`)), 1000))
-			]);
-			assert.deepStrictEqual(snapshots[0], ['2026-09-23_001']);
-			assert.deepStrictEqual(snapshots.at(-1), ['在庫不整合の調査手順']);
-			assert.strictEqual(currentItems[0].detail, '2026-09-23_001.md');
-			hide?.();
-			await search;
+			assert.strictEqual(saveStub.calledOnce, true);
+			assert.strictEqual(warningStub.called, false);
+			assert.strictEqual(renameStub.called, false);
+			assert.strictEqual(statusStub.calledWithMatch('既に Inbox にあります'), true);
 		} finally {
 			sandbox.restore();
 			currentWorkspaceFoldersStub = undefined;
+			currentShowWarningMessageSpy = undefined;
+			currentTextDocumentsStub = undefined;
 			currentGetConfigurationStub = undefined;
-			history.dispose();
-			fs.rmSync(directory, { recursive: true, force: true });
+			fsRenameStub = undefined;
+			fsStatMap = new Map();
 		}
 	});
+
+	test('moveCore conflictResolution prompt supports rename (_1), overwrite, and cancel', async () => {
+		const sandbox = sinon.createSandbox();
+		const mockWorkspaceFolder = { uri: vscode.Uri.file('/mock/workspace'), name: 'mock-workspace', index: 0 };
+		const sourceNote = vscode.Uri.file('/mock/workspace/notes/inbox/note.md');
+		const conflictTarget = vscode.Uri.file('/mock/workspace/notes/archive/note.md');
+		const renameStub = sandbox.stub().resolves(undefined);
+		const warningStub = sandbox.stub();
+		try {
+			currentWorkspaceFoldersStub = () => [mockWorkspaceFolder];
+			currentTextDocumentsStub = () => [];
+			currentShowWarningMessageSpy = warningStub;
+			currentGetConfigurationStub = () => ({
+				get: (key: string, defaultValue?: unknown) => key === 'moveDestinations'
+					? { Archive: '${workspaceFolder}/notes/archive' }
+					: defaultValue
+			});
+			fsStatMap = new Map([
+				[sourceNote.fsPath.replace(/\\/g, '/'), { type: vscode.FileType.File }],
+				[conflictTarget.fsPath.replace(/\\/g, '/'), { type: vscode.FileType.File }]
+			]);
+			fsReadDirectoryMap = new Map([
+				['/mock/workspace/notes/archive', [['note.md', vscode.FileType.File]]]
+			]);
+			fsRenameStub = renameStub;
+
+			warningStub.onFirstCall().resolves('キャンセル');
+			await moveCore({ context: sharedMockContext, selectedUri: sourceNote, fixedDestinationKey: 'Archive', conflictResolution: 'prompt' });
+			assert.strictEqual(renameStub.called, false);
+
+			warningStub.onSecondCall().resolves('リネームして移動');
+			await moveCore({ context: sharedMockContext, selectedUri: sourceNote, fixedDestinationKey: 'Archive', conflictResolution: 'prompt' });
+			assert.strictEqual(renameStub.firstCall.args[1].fsPath, '/mock/workspace/notes/archive/note_1.md');
+			assert.deepStrictEqual(renameStub.firstCall.args[2], { overwrite: false });
+
+			warningStub.onThirdCall().resolves('上書きする');
+			await moveCore({ context: sharedMockContext, selectedUri: sourceNote, fixedDestinationKey: 'Archive', conflictResolution: 'prompt' });
+			assert.strictEqual(renameStub.secondCall.args[1].fsPath, conflictTarget.fsPath);
+			assert.deepStrictEqual(renameStub.secondCall.args[2], { overwrite: true });
+		} finally {
+			sandbox.restore();
+			currentWorkspaceFoldersStub = undefined;
+			currentTextDocumentsStub = undefined;
+			currentShowWarningMessageSpy = undefined;
+			currentGetConfigurationStub = undefined;
+			fsRenameStub = undefined;
+			fsStatMap = new Map();
+			fsReadDirectoryMap = new Map();
+		}
+	});
+
 });
 
-suite('Memo actions', () => {
-	for (const changed of ['editor', 'version', 'selection', 'none'] as const) {
-		test(`rechecks ${changed} after the final writable check`, async () => {
-			const sandbox = sinon.createSandbox();
-			const uri = vscode.Uri.file('/workspace/notes/action.md');
-			const document = { uri, version: 1 };
-			const editor = { document, selection: new vscode.Selection(0, 0, 0, 0) };
-			let active: unknown = editor;
-			let statCalls = 0;
-			const warning = sandbox.spy();
-			const history = new NoteHistory(sharedWorkspaceState as vscode.Memento);
-			try {
-				currentActiveTextEditorStub = () => active;
-				currentShowQuickPickStub = async (items: { command: string }[]) =>
-					items.find(item => item.command === 'vsmemo.insertTodayDate');
-				currentShowWarningMessageSpy = warning;
-				fsStatStub = async () => {
-					if (++statCalls === 2) {
-						if (changed === 'editor') { active = { document, selection: editor.selection }; }
-						if (changed === 'version') { document.version++; }
-						if (changed === 'selection') { editor.selection = new vscode.Selection(0, 1, 0, 1); }
-					}
-					return { type: vscode.FileType.File };
-				};
-				const execute = sandbox.stub(vscode.commands, 'executeCommand').resolves();
-				await showMemoActions(history, () => false);
-				assert.strictEqual(statCalls, 2);
-				if (changed === 'none') {
-					assert(execute.calledOnceWithExactly('vsmemo.insertTodayDate'));
-					assert(warning.notCalled);
-				} else {
-					assert(execute.notCalled);
-					assert(warning.calledOnce);
-				}
-			} finally {
-				history.dispose();
-				sandbox.restore();
-				currentActiveTextEditorStub = undefined;
-				currentShowQuickPickStub = undefined;
-				currentShowWarningMessageSpy = undefined;
-				fsStatStub = undefined;
+suite('Extension activation - Sidebar removal', () => {
+	test('activate() does not call vscode.window.createTreeView', () => {
+		const sandbox = sinon.createSandbox();
+		const subscriptions: vscode.Disposable[] = [];
+		const context = { ...sharedMockContext, subscriptions } as unknown as vscode.ExtensionContext;
+		try {
+			const createTreeViewStub = sandbox.stub(vscode.window, 'createTreeView');
+			sandbox.stub(vscode.commands, 'registerCommand').returns({ dispose: () => {} });
+
+			activate(context);
+
+			assert.strictEqual(createTreeViewStub.called, false);
+		} finally {
+			for (const disposable of subscriptions) { disposable.dispose(); }
+			sandbox.restore();
+		}
+	});
+
+	test('registers retained file-operation commands and omits deprecated sidebar commands', () => {
+		const sandbox = sinon.createSandbox();
+		const subscriptions: vscode.Disposable[] = [];
+		const context = { ...sharedMockContext, subscriptions } as unknown as vscode.ExtensionContext;
+		const registered = new Set<string>();
+		const deprecatedCommands = [
+			'vsmemo.openNote',
+			'vsmemo.togglePinNote',
+			'vsmemo.togglePin',
+			'vsmemo.findNote',
+			'vsmemo.showActions',
+			'vsmemo.showMemoMore',
+			'vsmemo.createMemo',
+			'vsmemo.moveMemoQuickPick',
+			'vsmemo.moveActiveMemoQuickPick',
+			'vsmemo.moveActiveMemoToDestination',
+			'vsmemo.moveSidebarNotes'
+		];
+		const retainedCommands = [
+			'vsmemo.createDateNote',
+			'vsmemo.moveFilesToPresetFolder',
+			'vsmemo.quickMoveCurrentFile',
+			'vsmemo.archiveCurrentNote',
+			'vsmemo.listMarkdownFilesInDir',
+			'vsmemo.clearRecentDestinations',
+			'vsmemo.configureMoveDestinationAutoRevealExclude'
+		];
+		try {
+			sandbox.stub(vscode.commands, 'registerCommand').callsFake((id: string) => {
+				registered.add(id);
+				return { dispose: () => {} };
+			});
+
+			activate(context);
+
+			for (const id of deprecatedCommands) {
+				assert.strictEqual(registered.has(id), false, `Deprecated command ${id} should not be registered`);
 			}
-		});
-	}
+			for (const id of retainedCommands) {
+				assert.strictEqual(registered.has(id), true, `Retained command ${id} should be registered`);
+			}
+		} finally {
+			for (const disposable of subscriptions) { disposable.dispose(); }
+			sandbox.restore();
+		}
+	});
+
+	test('activate() succeeds when legacy workspaceState keys exist', () => {
+		const sandbox = sinon.createSandbox();
+		const subscriptions: vscode.Disposable[] = [];
+		const stateData: Record<string, unknown> = {
+			'vsmemo.recentNotes': ['file:///mock/workspace/notes/old.md'],
+			'vsmemo.pinnedNotes': ['file:///mock/workspace/notes/pinned.md']
+		};
+		const workspaceState: vscode.Memento = {
+			keys: () => Object.keys(stateData),
+			get: <T>(key: string, defaultValue?: T) => (key in stateData ? stateData[key] as T : defaultValue as T),
+			update: async (key: string, value: unknown) => { stateData[key] = value; }
+		};
+		const context = { ...sharedMockContext, subscriptions, workspaceState } as unknown as vscode.ExtensionContext;
+		try {
+			sandbox.stub(vscode.commands, 'registerCommand').returns({ dispose: () => {} });
+
+			assert.doesNotThrow(() => activate(context));
+			assert.strictEqual(subscriptions.length > 0, true);
+		} finally {
+			for (const disposable of subscriptions) { disposable.dispose(); }
+			sandbox.restore();
+		}
+	});
 });

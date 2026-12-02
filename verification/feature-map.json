@@ -16,8 +16,7 @@
       "summary": "Create date-stamped Markdown note using configured directory, filename format, and optional template",
       "entryPoint": "command:vsmemo.createDateNote",
       "selectors": {
-        "command": "vsmemo.createDateNote",
-        "viewTitle": "view == vsmemoSidebarView"
+        "legacyCommand": "vsmemo.createDateNote"
       },
       "flows": [
         {
@@ -67,10 +66,7 @@
       "summary": "Move active or selected files to a configured preset destination folder",
       "entryPoint": "command:vsmemo.moveFilesToPresetFolder",
       "selectors": {
-        "command": "vsmemo.moveFilesToPresetFolder",
-        "sidebarView": "vsmemoSidebarView",
-        "destinationView": "vsmemoDestinationView",
-        "dragAndDropMime": "application/vnd.code.tree.vsmemosidebarview"
+        "command": "vsmemo.moveFilesToPresetFolder"
       },
       "flows": [
         {
@@ -80,50 +76,14 @@
             "Choose configured destination and confirm",
             "Verify file moves cleanly and optional index/history updates stay consistent"
           ]
-        },
-        {
-          "name": "drag-and-drop-sidebar-notes",
-          "steps": [
-            "Select one or more notes in vsmemoSidebarView and drag them onto a DestinationItem in vsmemoDestinationView",
-            "Verify non-note items are excluded, URIs are deduplicated, and moveCore runs with fixedDestinationKey",
-            "Verify invalid drop targets or empty payloads do not trigger moveCore and sidebar history stays consistent"
-          ]
         }
       ],
       "invariants": [
         "Destination paths resolve relative to active workspace or absolute path",
-        "Failed moves emit failure event and preserve source file",
-        "Invalid drop targets or non-file payloads never trigger moveCore or active editor fallback"
+        "Failed moves emit failure event and preserve source file"
       ],
       "performanceBudget": {
         "maxActionLatencyMs": 500
-      }
-    },
-    {
-      "id": "sidebar-memo-navigation",
-      "summary": "Browse, pin, and quick-search memos in the VSMemo sidebar",
-      "entryPoint": "view:vsmemoSidebarView",
-      "selectors": {
-        "sidebarView": "vsmemoSidebarView",
-        "destinationView": "vsmemoDestinationView",
-        "findNoteCommand": "vsmemo.findNote"
-      },
-      "flows": [
-        {
-          "name": "find-and-open-note",
-          "steps": [
-            "Invoke vsmemo.findNote",
-            "Filter candidates incrementally without truncating results",
-            "Verify active item selection opens target document"
-          ]
-        }
-      ],
-      "invariants": [
-        "Zero unhandled console or extension host errors",
-        "Pinned and recent history stay synchronized after file moves"
-      ],
-      "performanceBudget": {
-        "maxActionLatencyMs": 300
       }
     },
     {

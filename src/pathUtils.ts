@@ -23,3 +23,30 @@ export function resolveWorkspacePath(input: string, workspacePath: string | null
 	}
 	return path.resolve(workspacePath, input.replace(/\$\{workspaceFolder\}/g, () => workspacePath));
 }
+
+/**
+ * Returns true when `fileFsPath` resides directly inside `dirFsPath`.
+ */
+export function isFileInDirectory(fileFsPath: string, dirFsPath: string): boolean {
+	if (!fileFsPath || !dirFsPath) {
+		return false;
+	}
+	const parentDir = path.resolve(path.dirname(fileFsPath));
+	const targetDir = path.resolve(dirFsPath);
+	return parentDir === targetDir;
+}
+
+/**
+ * Builds a non-colliding filename by appending `_1`, `_2`, ... before the extension.
+ */
+export function buildRenamedFilename(filename: string, existingNames: ReadonlySet<string>): string {
+	const ext = path.extname(filename);
+	const stem = ext ? filename.slice(0, -ext.length) : filename;
+	let suffix = 1;
+	let candidate = `${stem}_${suffix}${ext}`;
+	while (existingNames.has(candidate)) {
+		suffix += 1;
+		candidate = `${stem}_${suffix}${ext}`;
+	}
+	return candidate;
+}
