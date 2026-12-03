@@ -80,7 +80,8 @@
       ],
       "invariants": [
         "Destination paths resolve relative to active workspace or absolute path",
-        "Failed moves emit failure event and preserve source file"
+        "Failed moves emit failure event and preserve source file",
+        "Explorer refocuses the source folder after move unless vsmemo.focusMovedFileAfterMove is true"
       ],
       "performanceBudget": {
         "maxActionLatencyMs": 500

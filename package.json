@@ -2,7 +2,7 @@
   "name": "vsmemo",
   "displayName": "VSMemo",
   "description": "A VSCode extension that automatically generates date-stamped notes in your workspace.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "YourPublisherName",
   "icon": "images/icon.png",
   "repository": {
@@ -249,6 +249,11 @@
           "type": "string",
           "default": "index.md",
           "description": "Filename of the Markdown index file."
+        },
+        "vsmemo.focusMovedFileAfterMove": {
+          "type": "boolean",
+          "default": false,
+          "description": "Focus the moved file in Explorer after moving. When false, Explorer refocuses the source folder."
         }
       }
     }

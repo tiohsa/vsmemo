@@ -80,6 +80,15 @@ async function followMovedEditorTabs(
 	}
 }
 
+async function restoreSourceFolderFocus(sourceUri: vscode.Uri): Promise<void> {
+	const sourceFolderUri = vscode.Uri.file(path.dirname(sourceUri.fsPath));
+	try {
+		await vscode.commands.executeCommand('revealInExplorer', sourceFolderUri);
+	} catch {
+		/* Best-effort explorer focus restoration */
+	}
+}
+
 async function resolveMoveConflicts(moves: PlannedMove[], destFolderUri: vscode.Uri): Promise<boolean> {
 	const existingNames = new Set<string>();
 	try {
@@ -409,6 +418,11 @@ export async function moveCore(options: MoveOptions): Promise<void> {
 
 	if (openTabSnapshot && movedPairs.length > 0) {
 		await followMovedEditorTabs(movedPairs, openTabSnapshot);
+	}
+
+	const focusMovedFileAfterMove = config.get<boolean>('focusMovedFileAfterMove', false);
+	if (!focusMovedFileAfterMove && movedPairs.length > 0) {
+		await restoreSourceFolderFocus(movedPairs[0].source);
 	}
 
 	// Update Recent Destinations (RD-01 to RD-05)

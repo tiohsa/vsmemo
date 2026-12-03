@@ -2419,3 +2419,109 @@ suite('Extension activation - Sidebar removal', () => {
 		}
 	});
 });
+
+suite('moveCore source folder focus restoration', () => {
+	async function runMoveFocusCase(options: {
+		files: vscode.Uri[];
+		focusMovedFileAfterMove?: boolean;
+		renameError?: Error;
+		revealError?: Error;
+	}) {
+		const sandbox = sinon.createSandbox();
+		const mockWorkspaceFolder = { uri: vscode.Uri.file('/mock/workspace'), name: 'mock-workspace', index: 0 };
+		const renameStub = options.renameError
+			? sandbox.stub().rejects(options.renameError)
+			: sandbox.stub().resolves(undefined);
+		const executeCommandStub = options.revealError
+			? sandbox.stub(vscode.commands, 'executeCommand').rejects(options.revealError)
+			: sandbox.stub(vscode.commands, 'executeCommand').resolves(undefined);
+		const statusStub = sandbox.stub(vscode.window, 'setStatusBarMessage').returns({ dispose: () => {} });
+		const errorSpy = sandbox.stub();
+		try {
+			currentWorkspaceFoldersStub = () => [mockWorkspaceFolder];
+			currentTextDocumentsStub = () => [];
+			currentShowErrorMessageSpy = errorSpy;
+			currentShowWarningMessageSpy = sandbox.stub().resolves('Move');
+			currentGetConfigurationStub = () => ({
+				get: (key: string, defaultValue?: unknown) => {
+					if (key === 'moveDestinations') {
+						return { Archive: '${workspaceFolder}/notes/archive' };
+					}
+					if (key === 'moveConfirmation.enabled') {
+						return false;
+					}
+					if (key === 'focusMovedFileAfterMove') {
+						return options.focusMovedFileAfterMove ?? defaultValue;
+					}
+					return defaultValue;
+				}
+			});
+			fsStatMap = new Map(
+				options.files.map(uri => [uri.fsPath.replace(/\\/g, '/'), { type: vscode.FileType.File }])
+			);
+			fsRenameStub = renameStub;
+
+			await moveCore({
+				context: sharedMockContext,
+				selectedUri: options.files[0],
+				allSelectedUris: options.files.length > 1 ? options.files : undefined,
+				fixedDestinationKey: 'Archive'
+			});
+
+			return { executeCommandStub, statusStub, errorSpy };
+		} finally {
+			sandbox.restore();
+			currentWorkspaceFoldersStub = undefined;
+			currentTextDocumentsStub = undefined;
+			currentShowErrorMessageSpy = undefined;
+			currentShowWarningMessageSpy = undefined;
+			currentGetConfigurationStub = undefined;
+			fsRenameStub = undefined;
+			fsStatMap = new Map();
+		}
+	}
+
+	test('refocuses source folder in Explorer by default after single-file move', async () => {
+		const source = vscode.Uri.file('/mock/workspace/notes/inbox/note.md');
+		const { executeCommandStub } = await runMoveFocusCase({ files: [source] });
+		const revealCalls = executeCommandStub.getCalls().filter(c => c.args[0] === 'revealInExplorer');
+		assert.strictEqual(revealCalls.length, 1);
+		assert.strictEqual((revealCalls[0].args[1] as vscode.Uri).fsPath, vscode.Uri.file('/mock/workspace/notes/inbox').fsPath);
+	});
+
+	test('skips source folder refocus when focusMovedFileAfterMove is true', async () => {
+		const source = vscode.Uri.file('/mock/workspace/notes/inbox/note.md');
+		const { executeCommandStub } = await runMoveFocusCase({ files: [source], focusMovedFileAfterMove: true });
+		const revealCalls = executeCommandStub.getCalls().filter(c => c.args[0] === 'revealInExplorer');
+		assert.strictEqual(revealCalls.length, 0);
+	});
+
+	test('refocuses only once for the first moved file when moving multiple files', async () => {
+		const file1 = vscode.Uri.file('/mock/workspace/notes/inbox/a.md');
+		const file2 = vscode.Uri.file('/mock/workspace/notes/other/b.md');
+		const { executeCommandStub } = await runMoveFocusCase({ files: [file1, file2] });
+		const revealCalls = executeCommandStub.getCalls().filter(c => c.args[0] === 'revealInExplorer');
+		assert.strictEqual(revealCalls.length, 1);
+		assert.strictEqual((revealCalls[0].args[1] as vscode.Uri).fsPath, vscode.Uri.file('/mock/workspace/notes/inbox').fsPath);
+	});
+
+	test('does not refocus source folder when all file moves fail', async () => {
+		const source = vscode.Uri.file('/mock/workspace/notes/inbox/note.md');
+		const { executeCommandStub, errorSpy } = await runMoveFocusCase({
+			files: [source],
+			renameError: new Error('EACCES')
+		});
+		const revealCalls = executeCommandStub.getCalls().filter(c => c.args[0] === 'revealInExplorer');
+		assert.strictEqual(revealCalls.length, 0);
+		assert.strictEqual(errorSpy.calledOnceWith('Move failed. No files were moved.'), true);
+	});
+
+	test('completes move status message even if revealInExplorer rejects', async () => {
+		const source = vscode.Uri.file('/mock/workspace/notes/inbox/note.md');
+		const { statusStub } = await runMoveFocusCase({
+			files: [source],
+			revealError: new Error('Explorer unavailable')
+		});
+		assert.strictEqual(statusStub.calledWithMatch('note.md を Archive へ移動しました'), true);
+	});
+});
