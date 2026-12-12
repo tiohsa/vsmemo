@@ -2,7 +2,7 @@
   "name": "vsmemo",
   "displayName": "VSMemo",
   "description": "A VSCode extension that automatically generates date-stamped notes in your workspace.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "publisher": "YourPublisherName",
   "icon": "images/icon.png",
   "repository": {
@@ -108,22 +108,54 @@
     ],
     "menus": {
       "commandPalette": [
-        { "command": "vsmemo.createDateNote" },
-        { "command": "vsmemo.createTableAtPosition" },
-        { "command": "vsmemo.insertColumn" },
-        { "command": "vsmemo.insertRow" },
-        { "command": "vsmemo.convertSelectionToTable" },
-        { "command": "vsmemo.deleteColumn" },
-        { "command": "vsmemo.deleteRow" },
-        { "command": "vsmemo.formatTableAtCursor" },
-        { "command": "vsmemo.wrapCodeBlock" },
-        { "command": "vsmemo.insertTodayDate" },
-        { "command": "vsmemo.listMarkdownFilesInDir" },
-        { "command": "vsmemo.moveFilesToPresetFolder" },
-        { "command": "vsmemo.quickMoveCurrentFile" },
-        { "command": "vsmemo.archiveCurrentNote" },
-        { "command": "vsmemo.clearRecentDestinations" },
-        { "command": "vsmemo.configureMoveDestinationAutoRevealExclude" }
+        {
+          "command": "vsmemo.createDateNote"
+        },
+        {
+          "command": "vsmemo.createTableAtPosition"
+        },
+        {
+          "command": "vsmemo.insertColumn"
+        },
+        {
+          "command": "vsmemo.insertRow"
+        },
+        {
+          "command": "vsmemo.convertSelectionToTable"
+        },
+        {
+          "command": "vsmemo.deleteColumn"
+        },
+        {
+          "command": "vsmemo.deleteRow"
+        },
+        {
+          "command": "vsmemo.formatTableAtCursor"
+        },
+        {
+          "command": "vsmemo.wrapCodeBlock"
+        },
+        {
+          "command": "vsmemo.insertTodayDate"
+        },
+        {
+          "command": "vsmemo.listMarkdownFilesInDir"
+        },
+        {
+          "command": "vsmemo.moveFilesToPresetFolder"
+        },
+        {
+          "command": "vsmemo.quickMoveCurrentFile"
+        },
+        {
+          "command": "vsmemo.archiveCurrentNote"
+        },
+        {
+          "command": "vsmemo.clearRecentDestinations"
+        },
+        {
+          "command": "vsmemo.configureMoveDestinationAutoRevealExclude"
+        }
       ],
       "explorer/context": [
         {
