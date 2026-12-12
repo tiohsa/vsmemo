@@ -1,0 +1,26 @@
+id: no-file-level-suppression
+snapshots:
+  /* eslint-disable */:
+    labels:
+    - source: /* eslint-disable */
+      style: primary
+      start: 0
+      end: 20
+  // @ts-ignore:
+    labels:
+    - source: // @ts-ignore
+      style: primary
+      start: 0
+      end: 13
+  // @ts-nocheck:
+    labels:
+    - source: // @ts-nocheck
+      style: primary
+      start: 0
+      end: 14
+  // eslint-disable no-console:
+    labels:
+    - source: // eslint-disable no-console
+      style: primary
+      start: 0
+      end: 28

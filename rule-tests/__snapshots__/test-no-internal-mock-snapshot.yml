@@ -1,0 +1,26 @@
+id: test-no-internal-mock
+snapshots:
+  "jest.mock(\"./internal/bar\", () => ({}));":
+    labels:
+    - source: jest.mock("./internal/bar", () => ({}))
+      style: primary
+      start: 0
+      end: 39
+  "sandbox.stub(\"../internal/slugify\", \"normalizeSlug\");":
+    labels:
+    - source: sandbox.stub("../internal/slugify", "normalizeSlug")
+      style: primary
+      start: 0
+      end: 52
+  "sinon.stub(\"./internal/helper\", \"run\").returns(1);":
+    labels:
+    - source: sinon.stub("./internal/helper", "run")
+      style: primary
+      start: 0
+      end: 38
+  vi.mock("../internal/foo");:
+    labels:
+    - source: vi.mock("../internal/foo")
+      style: primary
+      start: 0
+      end: 26

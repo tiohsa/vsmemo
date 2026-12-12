@@ -1,0 +1,15 @@
+id: no-file-level-suppression
+language: TypeScript
+severity: error
+message: File-level lint/type suppressions are forbidden. Fix the issue or use a rule-scoped inline suppression with a reason inside src/core/.
+note: See AGENTS.md Section 3.
+files:
+  - src/**/*.ts
+rule:
+  kind: comment
+  any:
+    - all:
+        - regex: 'eslint-disable'
+        - not:
+            regex: 'eslint-disable(-next-line|-line)'
+    - regex: '@ts-(ignore|nocheck)'

@@ -1,0 +1,9 @@
+id: no-file-level-suppression
+valid:
+  - "// Normal explanation comment"
+  - "// eslint-disable-next-line no-console -- approved wrapper in src/core/"
+invalid:
+  - "/* eslint-disable */"
+  - "// eslint-disable no-console"
+  - "// @ts-ignore"
+  - "// @ts-nocheck"

@@ -10,3 +10,6 @@ graphify-out/
 .codegraph
 docs/
 spec-docs/
+.env*
+*.pem
+*.key

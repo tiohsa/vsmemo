@@ -86,32 +86,6 @@
       "performanceBudget": {
         "maxActionLatencyMs": 500
       }
-    },
-    {
-      "id": "reference-example",
-      "summary": "Golden reference colocated feature verifying public contract and boundary rules",
-      "entryPoint": "module:src/features/_reference-example/index.ts",
-      "selectors": {
-        "module": "src/features/_reference-example/index.ts",
-        "test": "src/features/_reference-example/referenceExample.test.ts"
-      },
-      "flows": [
-        {
-          "name": "normalize-valid-and-boundary-tags",
-          "steps": [
-            "Call createNormalizedTag with valid ASCII and Unicode labels",
-            "Call createNormalizedTag with blank and >64 char inputs",
-            "Verify ReferenceTagValidationError is thrown on invalid boundaries"
-          ]
-        }
-      ],
-      "invariants": [
-        "Zero imports from vscode inside internal/",
-        "Tests import only ./index and follow <=5 assertions / <=40 lines per test"
-      ],
-      "performanceBudget": {
-        "maxActionLatencyMs": 50
-      }
     }
   ]
 }

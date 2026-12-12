@@ -26,136 +26,104 @@
     "commands": [
       {
         "command": "vsmemo.createDateNote",
+        "category": "VSMemo",
         "title": "Create Date Note",
         "icon": "$(new-file)"
       },
       {
         "command": "vsmemo.createTableAtPosition",
+        "category": "VSMemo",
         "title": "Create Markdown Table at Position"
       },
       {
         "command": "vsmemo.insertColumn",
+        "category": "VSMemo",
         "title": "Insert Markdown Table Column"
       },
       {
         "command": "vsmemo.insertRow",
+        "category": "VSMemo",
         "title": "Insert Markdown Table Row"
       },
       {
         "command": "vsmemo.convertSelectionToTable",
+        "category": "VSMemo",
         "title": "Convert Selection to Markdown Table"
       },
       {
         "command": "vsmemo.deleteColumn",
+        "category": "VSMemo",
         "title": "Delete Markdown Table Column"
       },
       {
         "command": "vsmemo.deleteRow",
+        "category": "VSMemo",
         "title": "Delete Markdown Table Row"
       },
       {
         "command": "vsmemo.formatTableAtCursor",
+        "category": "VSMemo",
         "title": "Format Markdown Table at Cursor"
       },
       {
         "command": "vsmemo.wrapCodeBlock",
+        "category": "VSMemo",
         "title": "Wrap Selection in Code Block"
       },
       {
         "command": "vsmemo.insertTodayDate",
+        "category": "VSMemo",
         "title": "Insert Today’s Date"
       },
       {
         "command": "vsmemo.listMarkdownFilesInDir",
+        "category": "VSMemo",
         "title": "List Markdown Files in Directory"
       },
       {
         "command": "vsmemo.moveFilesToPresetFolder",
+        "category": "VSMemo",
         "title": "Move to Preset Folder"
       },
       {
         "command": "vsmemo.quickMoveCurrentFile",
-        "title": "VSMemo: Quick Move Current File"
+        "category": "VSMemo",
+        "title": "Quick Move Current File"
       },
       {
         "command": "vsmemo.archiveCurrentNote",
-        "title": "VSMemo: Archive Current Note"
+        "category": "VSMemo",
+        "title": "Archive Current Note"
       },
       {
         "command": "vsmemo.clearRecentDestinations",
-        "title": "VSMemo: Clear Recent Destinations"
+        "category": "VSMemo",
+        "title": "Clear Recent Destinations"
       },
       {
         "command": "vsmemo.configureMoveDestinationAutoRevealExclude",
-        "title": "VSMemo: Prevent Explorer Reveal for Move Destinations"
+        "category": "VSMemo",
+        "title": "Prevent Explorer Reveal for Move Destinations"
       }
     ],
     "menus": {
       "commandPalette": [
-        {
-          "command": "vsmemo.createDateNote",
-          "title": "Create Date Note"
-        },
-        {
-          "command": "vsmemo.createTableAtPosition",
-          "title": "Create Markdown Table at Position"
-        },
-        {
-          "command": "vsmemo.insertColumn",
-          "title": "Insert Markdown Table Column"
-        },
-        {
-          "command": "vsmemo.insertRow",
-          "title": "Insert Markdown Table Row"
-        },
-        {
-          "command": "vsmemo.convertSelectionToTable",
-          "title": "Convert Selection to Markdown Table"
-        },
-        {
-          "command": "vsmemo.deleteColumn",
-          "title": "Delete Markdown Table Column"
-        },
-        {
-          "command": "vsmemo.deleteRow",
-          "title": "Delete Markdown Table Row"
-        },
-        {
-          "command": "vsmemo.formatTableAtCursor",
-          "title": "Format Markdown Table at Cursor"
-        },
-        {
-          "command": "vsmemo.wrapCodeBlock",
-          "title": "Wrap Selection in Code Block"
-        },
-        {
-          "command": "vsmemo.insertTodayDate",
-          "title": "Insert Today’s Date"
-        },
-        {
-          "command": "vsmemo.listMarkdownFilesInDir",
-          "title": "List Markdown Files in Directory"
-        },
-        {
-          "command": "vsmemo.moveFilesToPresetFolder",
-          "title": "Move to Preset Folder"
-        },
-        {
-          "command": "vsmemo.quickMoveCurrentFile",
-          "title": "VSMemo: Quick Move Current File"
-        },
-        {
-          "command": "vsmemo.archiveCurrentNote",
-          "title": "VSMemo: Archive Current Note"
-        },
-        {
-          "command": "vsmemo.clearRecentDestinations",
-          "title": "VSMemo: Clear Recent Destinations"
-        },
-        {
-          "command": "vsmemo.configureMoveDestinationAutoRevealExclude",
-          "title": "VSMemo: Prevent Explorer Reveal for Move Destinations"
-        }
+        { "command": "vsmemo.createDateNote" },
+        { "command": "vsmemo.createTableAtPosition" },
+        { "command": "vsmemo.insertColumn" },
+        { "command": "vsmemo.insertRow" },
+        { "command": "vsmemo.convertSelectionToTable" },
+        { "command": "vsmemo.deleteColumn" },
+        { "command": "vsmemo.deleteRow" },
+        { "command": "vsmemo.formatTableAtCursor" },
+        { "command": "vsmemo.wrapCodeBlock" },
+        { "command": "vsmemo.insertTodayDate" },
+        { "command": "vsmemo.listMarkdownFilesInDir" },
+        { "command": "vsmemo.moveFilesToPresetFolder" },
+        { "command": "vsmemo.quickMoveCurrentFile" },
+        { "command": "vsmemo.archiveCurrentNote" },
+        { "command": "vsmemo.clearRecentDestinations" },
+        { "command": "vsmemo.configureMoveDestinationAutoRevealExclude" }
       ],
       "explorer/context": [
         {
@@ -270,10 +238,16 @@
     "pretest": "pnpm run compile-tests && pnpm run compile",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
+    "check-deps": "depcruise src --config .dependency-cruiser.cjs",
+    "ast-grep:test": "ast-grep test",
+    "ast-grep:scan": "ast-grep scan",
+    "lint:all": "pnpm run lint && pnpm run check-deps && pnpm run ast-grep:test && pnpm run ast-grep:scan",
     "test": "vscode-test",
-    "verify:all": "node verification/verify-cli.mjs"
+    "verify": "pnpm run check-types && pnpm run lint:all && node esbuild.js && pnpm run compile-tests && pnpm run test",
+    "verify:all": "VERIFY_TYPECHECK_CMD='pnpm run check-types' VERIFY_LINT_CMD='pnpm run lint:all' VERIFY_TEST_CMD='pnpm run compile-tests' VERIFY_E2E_CMD='pnpm run test' node verification/verify-cli.mjs"
   },
   "devDependencies": {
+    "@ast-grep/cli": "^0.51.3",
     "@types/mocha": "^10.0.10",
     "@types/node": "22.15.8",
     "@types/sinon": "^17.0.4",
@@ -283,6 +257,7 @@
     "@vscode/test-cli": "^0.0.10",
     "@vscode/test-electron": "^2.5.2",
     "date-fns": "^3.6.0",
+    "dependency-cruiser": "^18.9.1",
     "esbuild": "^0.25.3",
     "eslint": "^9.25.1",
     "npm-run-all": "^4.1.5",

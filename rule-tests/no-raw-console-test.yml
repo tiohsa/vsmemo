@@ -1,0 +1,8 @@
+id: no-raw-console
+valid:
+  - 'logger.info("note.created", { ms: 12 });'
+  - 'logger.error("note.failed", { err });'
+invalid:
+  - 'console.log("debug");'
+  - 'console.error(err);'
+  - 'console.warn("warning", value);'

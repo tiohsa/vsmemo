@@ -1,0 +1,17 @@
+id: no-raw-console
+language: TypeScript
+severity: error
+message: Direct console.* calls are forbidden outside src/core/logging.ts. Use logger from src/core/logging.ts instead.
+note: See agents/rules/logging-and-secrets.md.
+files:
+  - src/**/*.ts
+ignores:
+  - src/core/logging.ts
+  - src/**/*.test.ts
+rule:
+  any:
+    - pattern: console.log($$$ARGS)
+    - pattern: console.error($$$ARGS)
+    - pattern: console.warn($$$ARGS)
+    - pattern: console.info($$$ARGS)
+    - pattern: console.debug($$$ARGS)

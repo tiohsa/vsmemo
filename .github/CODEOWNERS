@@ -4,6 +4,10 @@
 /AGENTS.md @glorydays
 /agents/rules/ @glorydays
 /eslint.config.mjs @glorydays
+/.dependency-cruiser.cjs @glorydays
+/sgconfig.yml @glorydays
+/rules/ @glorydays
+/rule-tests/ @glorydays
 /verification/ @glorydays
 /.github/CODEOWNERS @glorydays
 /.github/workflows/ @glorydays

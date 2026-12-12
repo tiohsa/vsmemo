@@ -1,0 +1,32 @@
+id: test-no-hollow-assert
+snapshots:
+  assert.ok(result);:
+    labels:
+    - source: assert.ok(result)
+      style: primary
+      start: 0
+      end: 17
+  "assert.ok(result, \"should exist\");":
+    labels:
+    - source: assert.ok(result, "should exist")
+      style: primary
+      start: 0
+      end: 33
+  assert.ok(result.slug);:
+    labels:
+    - source: assert.ok(result.slug)
+      style: primary
+      start: 0
+      end: 22
+  assert.rejects(() => runAsync());:
+    labels:
+    - source: assert.rejects(() => runAsync())
+      style: primary
+      start: 0
+      end: 32
+  assert.throws(() => parse(""));:
+    labels:
+    - source: assert.throws(() => parse(""))
+      style: primary
+      start: 0
+      end: 30

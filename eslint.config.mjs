@@ -1,6 +1,5 @@
 import typescriptEslint from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
-import guardrailsPlugin from "./verification/eslint-guardrails-plugin.mjs";
 
 export default [
 	{
@@ -11,8 +10,7 @@ export default [
 	},
 	{
 		plugins: {
-			"@typescript-eslint": typescriptEslint,
-			guardrails: guardrailsPlugin
+			"@typescript-eslint": typescriptEslint
 		},
 
 		languageOptions: {
@@ -49,7 +47,7 @@ export default [
 					"ts-check": false
 				}
 			],
-			"guardrails/no-eslint-disable": "error",
+			"no-console": "error",
 			"no-restricted-imports": [
 				"error",
 				{
@@ -75,15 +73,28 @@ export default [
 		// Approved low-level / nuance-heavy wrapper boundary
 		files: ["src/core/**/*.ts"],
 		rules: {
-			"guardrails/no-eslint-disable": "off",
-			"@typescript-eslint/ban-ts-comment": "off"
+			"@typescript-eslint/ban-ts-comment": [
+				"error",
+				{
+					"ts-ignore": true,
+					"ts-nocheck": true,
+					"ts-expect-error": "allow-with-description",
+					"ts-check": false
+				}
+			]
+		}
+	},
+	{
+		// Logging wrapper and test suites are permitted to use console
+		files: ["src/core/logging.ts", "src/**/*.test.ts"],
+		rules: {
+			"no-console": "off"
 		}
 	},
 	{
 		// Pure logic modules must stay independent of vscode runtime APIs
 		files: [
 			"src/features/**/internal/**/*.ts",
-			"src/contracts/**/*.ts",
 			"src/dateNoteFile.ts",
 			"src/markdownListFile.ts",
 			"src/markdownTableUtils.ts"
@@ -139,10 +150,7 @@ export default [
 						}
 					]
 				}
-			],
-			"guardrails/test-no-hollow-assert": "error",
-			"guardrails/test-no-internal-mock": "error",
-			"guardrails/test-max-assertions": ["error", { max: 5 }]
+			]
 		}
 	},
 	{
@@ -157,18 +165,6 @@ export default [
 					skipComments: true
 				}
 			]
-		}
-	},
-	{
-		// Brownfield Ratchet Baseline: legacy tests created before guardrails.
-		// Do not add new files here; place new tests in src/features/<feature-id>/*.test.ts.
-		files: [
-			"src/test/extension.test.ts",
-			"src/test/noteUi.test.ts",
-			"src/test/noteHistory.test.ts"
-		],
-		rules: {
-			"guardrails/test-max-assertions": "off"
 		}
 	}
 ];

@@ -1,0 +1,19 @@
+id: test-no-hollow-assert
+language: TypeScript
+severity: error
+message: Hollow assertion detected. Specify an Error/RegExp/validator in assert.throws/rejects, and prefer assert.strictEqual/deepStrictEqual over bare assert.ok(value).
+note: See agents/rules/testing-anti-patterns.md.
+files:
+  - src/**/*.test.ts
+rule:
+  any:
+    - pattern: assert.throws($FN)
+    - pattern: assert.rejects($FN)
+    - any:
+        - pattern: assert.ok($VAL)
+        - pattern: assert.ok($VAL, $$$MSG)
+constraints:
+  VAL:
+    any:
+      - kind: identifier
+      - kind: member_expression

@@ -1,0 +1,12 @@
+id: test-no-hollow-assert
+valid:
+  - 'assert.strictEqual(result.slug, "notes");'
+  - 'assert.ok(a === b);'
+  - 'assert.throws(() => parse(""), /empty/);'
+  - 'assert.rejects(() => runAsync(), ValidationError);'
+invalid:
+  - 'assert.ok(result);'
+  - 'assert.ok(result.slug);'
+  - 'assert.ok(result, "should exist");'
+  - 'assert.throws(() => parse(""));'
+  - 'assert.rejects(() => runAsync());'

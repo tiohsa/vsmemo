@@ -1,0 +1,23 @@
+id: test-no-internal-mock
+language: TypeScript
+severity: error
+message: Do not mock internal modules. Mock only external I/O boundaries (vscode, fs, clock) or inject fakes.
+note: See agents/rules/testing-anti-patterns.md.
+files:
+  - src/**/*.test.ts
+rule:
+  any:
+    - pattern: sinon.stub($MOD)
+    - pattern: sinon.stub($MOD, $$$ARGS)
+    - pattern: sandbox.stub($MOD)
+    - pattern: sandbox.stub($MOD, $$$ARGS)
+    - pattern: sinon.mock($MOD)
+    - pattern: sandbox.mock($MOD)
+    - pattern: vi.mock($MOD)
+    - pattern: vi.mock($MOD, $$$ARGS)
+    - pattern: jest.mock($MOD)
+    - pattern: jest.mock($MOD, $$$ARGS)
+constraints:
+  MOD:
+    kind: string
+    regex: '^[''"]\.'

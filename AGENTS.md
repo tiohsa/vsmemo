@@ -1,43 +1,41 @@
 # AGENTS.md
 
-Repository operating instructions for AI coding agents and developers working on VSMemo (TypeScript VS Code extension). Keep this file concise (<100 lines); detailed patterns live in `agents/rules/`.
+Repository operating instructions for AI coding agents and developers working on VSMemo (TypeScript VS Code extension). Keep this file concise (<100 lines); non-linted rules live in `agents/rules/`.
 
 ## 1. Architecture & Directory Map
 
-- **Mode:** `BROWNFIELD_RATCHET` (legacy `src/*.ts` and `src/test/*.test.ts` remain in place; all new features and tests follow strict boundaries).
-- **Dependency Rule:** Keep VS Code integration (`vscode.window`, `vscode.workspace`, `vscode.commands`, Webviews) separate from pure core/domain logic (`src/features/*/internal/`, `src/contracts/`, and pure legacy modules).
+- **Mode:** `BROWNFIELD_RATCHET`
+- **Dependency Rule (`->` = may import from):** `src/extension.ts` & legacy `src/*.ts` -> `src/features/<feature>/` -> `src/core/`
 - **Key Paths:**
-  - `src/extension.ts`: Extension entry point wiring commands, providers, and configuration.
-  - `src/features/<feature-id>/`: New/refactored colocated features. Expose contracts only via `index.ts`; cross-feature or test imports into `internal/*` are forbidden by ESLint.
-  - `src/core/`: Approved wrapper boundary for low-level VS Code/fs/clock APIs (only location allowed to use suppression comments).
-  - `src/contracts/`: Shared serializable DTOs and schemas (zero `vscode` imports).
-  - `src/*.ts` & `src/test/*.test.ts`: Existing brownfield modules and Mocha tests (subject to ratchet baseline).
-  - `package.json`: Command, menu, view, and configuration declarations. Keep IDs and config keys backward compatible and in sync with TypeScript.
-  - `dist/` & `out/`: Generated build/test artifacts — **never edit manually**.
-  - `verification/`: `feature-map.json`, `eslint-guardrails-plugin.mjs`, and `verify-cli.mjs`.
-- **Golden Reference:** Before creating a new feature or test, inspect `src/features/_reference-example/` and imitate its exact structure (`index.ts`, `internal/`, `*.test.ts`).
+  - `src/features/<feature-id>/`: Colocated new/refactored feature modules. External imports into `*/internal/*` are forbidden by `dependency-cruiser` and ESLint; expose contracts only via `index.ts`.
+  - `src/extension.ts` & `src/*.ts`: Extension entry point and preserved brownfield modules (`src/test/*.test.ts` holds legacy Mocha suites).
+  - `src/core/`: Approved wrappers for VS Code APIs, filesystem, clock/timers, and structured logging (`src/core/logging.ts`). Never imports `src/features/` or entry points.
+  - `sgconfig.yml`, `rules/`, `rule-tests/`: Declarative `ast-grep` YAML rules and unit tests for AST gaps and promoted Three-Strike rules.
+  - `verification/`: `feature-map.json` and `verify-cli.mjs` for E2E/VS Code verification (`node verification/verify-cli.mjs --help`).
+  - `package.json`: Command (`vsmemo.*`), menu, view, and configuration declarations. Keep IDs, config keys, and date-note variables (`${yyyy}`, `${MM}`, `${dd}`, `${title}`, `${ext}`) backward compatible.
+  - `dist/` & `out/`: Generated build/test artifacts — never edit manually.
+- **Invariants:** Markdown edits and file/folder moves must never silently alter unrelated text and must respect configured workspace-relative or absolute paths. Prefer existing dependencies over adding npm packages.
 
-## 2. Preserved Repository Invariants
+## 2. Active Rules (`agents/rules/` — cap <= 5 files; consolidate on growth)
 
-- Existing command IDs (`vsmemo.*`), configuration keys, and date-note template variables (`${yyyy}`, `${MM}`, `${dd}`, `${title}`, `${ext}`) must remain backward compatible.
-- Markdown edits and file/folder moves must never silently alter unrelated text and must respect configured workspace-relative/absolute paths.
-- Prefer existing dependencies and platform APIs; avoid adding npm packages without clear justification.
+- `agents/rules/testing-anti-patterns.md` — Read when writing or modifying tests.
+- `agents/rules/logging-and-secrets.md` — Read when adding logging, external I/O, or config/secret handling.
 
 ## 3. Standard Development & Testing Workflow
 
-1. **Freeze Specification First (`SPEC.md`):** For non-trivial features or fixes, define Goal, Non-goals, Acceptance Criteria, Boundary Cases, and Required Tests before editing code.
-2. **Implement Within Boundaries:** Colocate new features under `src/features/<feature-id>/`. Never bypass TypeScript or ESLint with `@ts-ignore`, `@ts-expect-error`, or `eslint-disable` outside `src/core/`.
+1. **Confirm Acceptance Criteria First:** For non-trivial changes, confirm `SPEC.md` or task/issue acceptance criteria and boundary cases before editing code.
+2. **Implement Within Boundaries:** Colocate new features under `src/features/<feature-id>/`. Prefer `ast-grep run` for syntax-aware search/refactors and `ast-grep scan` to check project rules. Never add file-level suppression directives (`eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`); rule-scoped inline `@ts-expect-error` with a reason comment is allowed only in `src/core/`.
 3. **Write Behavior-Driven Tests (`agents/rules/testing-anti-patterns.md`):**
-   - Import only public `index.ts` entrypoints, never `internal/*`.
+   - Test public `index.ts` entry points or extension commands, never `internal/*` implementation details.
    - Mock only external I/O boundaries (`vscode`, `fs`, clock via `sinon` stubs), never internal modules.
-   - Use concrete assertions (`assert.strictEqual`, `assert.deepStrictEqual`, `assert.throws(..., ErrorClassOrRegex)`); avoid bare `assert.ok(x)` or bare `assert.throws(fn)`.
-   - Keep each `test()` focused (max 5 assertions, max 40 lines in `src/features/**/*.test.ts`) and cover `SPEC.md` boundary/error cases.
-4. **Update Verification Map & Run Single Gate:** Register user-facing commands/views in `verification/feature-map.json`, then run:
+   - Assert concrete outputs, state transitions, and specific error types/messages (`assert.strictEqual`, `assert.deepStrictEqual`, `assert.throws(..., ErrorOrRegex)`).
+   - Cover boundary/failure cases from `SPEC.md` alongside happy paths; keep feature tests concise (`<= 5` assertions, `<= 40` lines per `test()`).
+4. **Update Verification Map & Run Single Verification Command:** Register user-facing commands/views in `verification/feature-map.json`, then run:
    ```bash
-   pnpm run verify:all
+   pnpm run verify
    ```
 
 ## 4. Continuous Hardening (Three-Strike Rule)
 
-- If a review finding or verification failure repeats **2 or more times**, promote it into a static rule in `eslint.config.mjs` / `verification/eslint-guardrails-plugin.mjs` or a safe helper in `src/core/`.
-- Never weaken `eslint.config.mjs`, `agents/rules/`, `verification/`, or `.github/CODEOWNERS` without explicit human approval.
+- If a code review or verification failure repeats **3 or more times**, promote the rule into ESLint (`eslint.config.mjs`), `dependency-cruiser` (`.dependency-cruiser.cjs`), an `ast-grep` rule (`rules/*.yml` paired with `rule-tests/*.yml`), or a safe wrapper in `src/core/`.
+- Never modify `eslint.config.mjs`, `.dependency-cruiser.cjs`, `sgconfig.yml`, `rules/`, `rule-tests/`, `agents/rules/`, `verification/`, or `.github/CODEOWNERS` to weaken checks without explicit human approval.

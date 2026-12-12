@@ -1,0 +1,9 @@
+id: test-no-internal-mock
+valid:
+  - 'sandbox.stub(vscode.window, "showTextDocument").resolves();'
+  - 'sinon.stub(fs.promises, "readFile").resolves("ok");'
+invalid:
+  - 'sinon.stub("./internal/helper", "run").returns(1);'
+  - 'sandbox.stub("../internal/slugify", "normalizeSlug");'
+  - 'vi.mock("../internal/foo");'
+  - 'jest.mock("./internal/bar", () => ({}));'
